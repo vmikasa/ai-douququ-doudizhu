@@ -1,0 +1,1 @@
+规则模块原样取自 [AurexloveU/doudizhu](https://github.com/AurexloveU/doudizhu/blob/main/src/doudizhu-rules.js)，Git blob SHA 为 `aae771e43701780063163226129ba15d02c64f2f`。MIT 许可证见 LICENSE.txt。仅使用牌型、比较、牌组与手牌工具，未引入该项目的服务、角色、图片或音频。

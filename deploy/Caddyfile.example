@@ -1,0 +1,4 @@
+# Replace the domain and add only this site block to your existing Caddy configuration.
+cards.example.com {
+    reverse_proxy 127.0.0.1:13738
+}

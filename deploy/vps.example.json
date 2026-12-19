@@ -1,0 +1,6 @@
+{
+  "destination": "user@your-vps",
+  "publicUrl": "https://cards.example.com",
+  "relayPort": 13738,
+  "sshPort": 22
+}

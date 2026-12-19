@@ -1,0 +1,19 @@
+{
+  "name": "ai-douququ-doudizhu",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "online": "node server.js --online",
+    "test": "node --test test/*.test.js",
+    "test:ui": "node test/browser.js && node test/controls.js && node test/api-ui.js && node test/selection-ui.js && node test/advice-ui.js && node test/preferences-ui.js && node test/return-seat-ui.js && node test/reconnect-ui.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
