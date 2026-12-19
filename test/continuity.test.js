@@ -87,19 +87,19 @@ test('replacement inherits only the public conversation, with original names, in
   r.game=deal(1)
   r.changed()
   const newcomer=observation(r.context())
-  assert.deepEqual(newcomer.同桌往局,[])
-  assert.deepEqual(newcomer.入座前可见的公屏[0].公屏,[[0,tag,'原玩家','我真的没炸！']])
+  assert.equal(newcomer.同桌记忆摘要,'')
+  assert.deepEqual(newcomer.入座前公屏摘录,[[1,tag,'原玩家','我真的没炸！']])
   assert.doesNotMatch(JSON.stringify(newcomer),/秘密|短评-|结算亮牌/)
   finish(r)
   for(const i of [1,2,0])vote(r,i)
   r.game=deal(0)
   r.changed()
   const owner=observation(r.context())
-  assert.equal(owner.同桌往局.length,2)
-  assert.equal(owner.同桌往局[0].结算亮牌.filter(Boolean).length,2)
-  assert.equal(owner.同桌往局[0].赛后私聊.玩家,'秘密-0')
-  assert.doesNotMatch(JSON.stringify(owner),/秘密-1|短评-[12]/)
-  assert.deepEqual(owner.入座前可见的公屏,[])
+  assert.equal(owner.同桌往局,undefined)
+  assert.match(owner.同桌记忆摘要,/第2局.*第1局/)
+  assert.equal(owner.上一局结果.局号,2)
+  assert.doesNotMatch(JSON.stringify(owner),/秘密-|短评-|结算亮牌/)
+  assert.deepEqual(owner.入座前公屏摘录,[])
   assert.deepEqual(owner.公屏,[])
   assert((await post(fresh,'record',{id})).error)
   assert((await post(fresh,'memory')).error)
@@ -132,14 +132,14 @@ test('consent belongs to humans, can be withdrawn and expires on a change to the
   assert.throws(()=>vote(r,0))
 })
 
-test('a failed private reply is retryable and only the owner carries the answer into the next API request',async t=>{
+test('a failed private reply is retryable and only the owner summarizes the answer before the new deal',async t=>{
   const inputs=[]
   const mock=createServer(async(req,res)=>{
     let body=''
     for await(const chunk of req)body+=chunk
     const task=JSON.parse(body).messages[0].content
     inputs.push(JSON.parse(task.split('\n').at(-1)))
-    const data=[{}, {answer:'下把我记住了。'}, {choice:0,reason:'根据上把调整',say:'走着瞧！'}][inputs.length-1]
+    const data=[{}, {answer:'下把我记住了。'}, {summary:'第一局教训：不要轻信示弱。'}, {choice:0,reason:'根据上把调整',say:'走着瞧！'}][inputs.length-1]
     res.end(JSON.stringify({choices:[{message:{content:JSON.stringify(data)}}]}))
   })
   mock.listen(0,'127.0.0.1')
@@ -159,17 +159,21 @@ test('a failed private reply is retryable and only the owner carries the answer 
   ask()
   await until(()=>r.view(1).talk.status==='answered')
   assert.throws(ask)
-  assert.equal(inputs[1].同桌往局[0].公屏[0][3],'我真的没炸！')
-  assert.deepEqual(inputs[1].同桌往局[0].结算亮牌,r.game.hands.map(ranks))
+  assert.equal(inputs[1].刚结束的一局.公屏[0][3],'我真的没炸！')
+  assert.deepEqual(inputs[1].刚结束的一局.结算亮牌,r.game.hands.map(ranks))
   for(const i of [0,1,2])vote(r,i)
+  assert(r.preparing)
+  assert.equal(r.clock,null)
+  await until(()=>r.round===2)
   r.game=deal(1)
   r.changed()
   await until(()=>r.game.events.length)
-  const next=inputs[2]
-  assert.equal(next.同桌往局[0].赛后私聊.玩家,inputs[1].主人提问)
-  assert.equal(next.同桌往局[0].赛后私聊.回复,'下把我记住了。')
-  assert.deepEqual(next.同桌往局[0].结算亮牌,inputs[1].同桌往局[0].结算亮牌)
+  assert.equal(inputs[2].刚结束的一局.赛后私聊.玩家,inputs[1].主人提问)
+  assert.equal(inputs[2].刚结束的一局.赛后私聊.回复,'下把我记住了。')
+  assert.deepEqual(inputs[2].刚结束的一局.结算亮牌,inputs[1].刚结束的一局.结算亮牌)
+  assert.equal(inputs[3].同桌记忆摘要,'第一局教训：不要轻信示弱。')
+  assert.doesNotMatch(JSON.stringify(inputs[3]),/结算亮牌|上把他骗我|下把我记住了|我真的没炸/)
   assert.doesNotMatch(JSON.stringify(inputs),/短评-[02]|test-key/)
-  assert.doesNotMatch(JSON.stringify([r.view(0),r.view(2),r.records]),/上把他骗我|下把我记住了/)
+  assert.doesNotMatch(JSON.stringify([r.view(0),r.view(2),r.records]),/上把他骗我|下把我记住了|不要轻信示弱/)
   assert.equal(r.view(2).game.chat[0].text,'走着瞧！')
 })

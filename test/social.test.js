@@ -73,9 +73,9 @@ test('private notes persist for owner while speech, time and counts reach all se
   assert.equal(saved.events[2].reason,'私有乙')
   for(const seat of [0,1,2])r.command(seat,{action:'continue',round:r.round,ballot:r.ballot,ready:true})
   assert.equal(r.game.chat.length,0)
-  assert.equal(r.context().previous.length,1)
+  assert.equal(r.context().last.局号,1)
   assert.deepEqual(r.context().notes,[])
-  assert.equal(JSON.stringify(observation(r.context())).includes('私有甲'),r.game.turn===0)
+  assert(!JSON.stringify(observation(r.context())).includes('私有甲'))
 })
 test('provider-supplied optional field is accessible on demand only by its owner, never replayed',async t=>{
   const mock=createServer(async(req,res)=>{

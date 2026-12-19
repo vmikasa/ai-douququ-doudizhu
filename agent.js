@@ -6,6 +6,7 @@ async function main(){
   const [port,room,ticket]=key.split('-')
   const act=step!==undefined
   const data=step==='answer'?{action:'answer',discussion:choice,answer:reason}:
+    step==='memorize'?{action:'memorize',memory:choice,summary:reason||''}:
     step==='consult'?{action:'consultReply',consultation:choice,answer:reason||''}:
     step==='react'?{action:'react',reaction:choice,say:reason||''}:
     {action:act?'pick':'observe',step:step?.includes('-')?step:Number(step),choice:Number(choice),reason,say,waitMs:Number(pause),
