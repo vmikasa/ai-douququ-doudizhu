@@ -25,9 +25,8 @@ small{font-size:12px;color:var(--muted)}
 .nav,.brand,.toolbar,.strip,.heading,.me,.meBar,.actions,.opponents,.opponent,.privacy,.line,.modalHead,.scrub,.reControls,.meta,.driver,.reTitle{display:flex;align-items:center}
 .nav,.strip,.heading,.meBar,.opponents,.modalHead{justify-content:space-between}
 .nav{height:91px}
-.brand{font-size:25px;letter-spacing:2px;font-weight:950;gap:10px}
+.brand{font-size:25px;letter-spacing:2px;font-weight:950;gap:10px;white-space:nowrap}
 .brand img{width:47px}
-.brand small{font-size:14px;color:#65746b;font-weight:600;letter-spacing:1.5px;border-left:1px solid #c5cabe;padding-left:14px;margin-left:4px}
 .toolbar{gap:11px}
 .more .ico{stroke-width:4}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(309px,25vw,365px);gap:23px;height:clamp(620px,calc(100dvh - 130px),920px);margin-bottom:25px}
@@ -206,7 +205,7 @@ body:has(dialog[open]) #toast{display:none}
 }
 @media(max-width:880px){
 .nav,.layout{width:min(95%,750px)}.nav{height:70px}.brand{font-size:21px;letter-spacing:1px;gap:5px}
-.brand img{width:38px}.brand small{display:none}
+.brand img{width:38px}
 .toolbar{gap:4px}.toolbar .dark{padding:9px 13px;font-size:14px}.toolbar .plain{padding:8px}
 .layout{display:flex;flex-direction:column;height:auto;gap:16px}
 .board{height:clamp(554px,76dvh,740px);flex:none;border-radius:20px}
@@ -225,7 +224,7 @@ aside{border-radius:20px;min-height:326px}
 }
 @media(max-width:600px){
 .nav{height:60px}.toolbar .plain span{display:none}.toolbar .plain{padding:6px}
-.toolbar .dark{font-size:13px;gap:4px;padding:8px 10px}.toolbar .ico{width:18px}
+.toolbar .dark,.toolbar .renewInvite{font-size:13px;gap:4px;padding:8px 10px}.toolbar .ico{width:18px}
 .board{height:clamp(518px,72dvh,675px)}
 .strip{height:34px;padding:0 13px}
 .oval{inset:11% 5% 14%;border-radius:40%}
@@ -252,12 +251,15 @@ dialog{padding:16px}.modalHead h2{font-size:18px}
 .line{font-size:13px;gap:4px}.line>span,.reSeat p,.reTitle small{font-size:12px}.line .pet{width:24px}
 .reControls{gap:3px}.reControls button{padding:9px}
 }
+@media(max-width:460px){
+.brand{font-size:clamp(14px,4.15vw,19px);letter-spacing:0}.brand img{width:32px}
+.toolbar .renewInvite{padding-inline:7px}
+}
 @media(max-width:385px){
 .toggle button{padding:6px}.heading{font-size:14px}.heading>.ico{width:19px}.panelTop{padding:10px 9px 0}
-.toolbar .dark .ico{display:none}.brand{font-size:18px}
+.toolbar .dark .ico{display:none}
 .toolbar .renewInvite .ico{display:none}
-.brand{white-space:nowrap}
-@media(max-width:350px){.brand{font-size:16px;letter-spacing:0}.brand img{width:28px}.toolbar{gap:1px}}
+@media(max-width:350px){.brand img{width:25px}.toolbar{gap:1px}.toolbar .plain{padding:5px}}
 .mineRow{--w:34px}.mine{font-size:14px}.opponent .avatar{width:32px;height:32px}
 .gold,.cream,.ghost{padding:8px;min-width:61px}
 }

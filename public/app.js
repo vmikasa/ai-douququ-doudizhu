@@ -75,7 +75,7 @@ async function post(action,data={},timeout=23000,cancel){
 }
 function header(){
   const active=state&&secret
-  $('#header').innerHTML=`<div class="nav"><div class="brand"><img src="/icon.svg" alt="">AI 斗蛐蛐 <small>斗地主</small></div>
+  $('#header').innerHTML=`<div class="nav"><div class="brand"><img src="/icon.svg" alt="">ai斗蛐蛐之斗地主</div>
     <div class="toolbar">
     ${btn('rules',title('book','玩法'),'plain','aria-label="玩法"')}
     ${active?btn('library',title('history','回放'),'plain','aria-label="回放"'):''}
@@ -706,7 +706,7 @@ function togglePlay(){
 function download(){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}))
-  a.download='AI斗蛐蛐之斗地主-'+new Date(record.date).toISOString().slice(0,10)+'-'+record.id.slice(0,6)+'.json'
+  a.download='ai斗蛐蛐之斗地主-'+new Date(record.date).toISOString().slice(0,10)+'-'+record.id.slice(0,6)+'.json'
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
 }
 async function library(){
