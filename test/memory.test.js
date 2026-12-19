@@ -3,7 +3,7 @@ import test from 'node:test'
 import {Room} from '../lib/room.js'
 import {deal} from '../lib/game.js'
 import {localChoice,observation,asListener} from '../lib/agents.js'
-import {cleanMemory} from '../lib/memory.js'
+import {fitMemory} from '../lib/memory.js'
 
 function fixture(t,assist=false){
   const r=new Room('甲',()=>{},60000)
@@ -24,6 +24,16 @@ function finish(r){
     r.perform(i,localChoice(r.context()).action,{source:'真人',reason:'本局细节-'+i+'-'+r.round})
   }
 }
+test('memory keeps the 500–650 character buffer and only trims actual overflow',()=>{
+  for(const n of [500,501,600,649,650]){
+    const text='甲'.repeat(495)+'。'+'🃏'.repeat(n-496)
+    assert.deepEqual(fitMemory(text),{text,trimmed:false})
+  }
+  const sentence='乙'.repeat(560)+'！」'
+  assert.deepEqual(fitMemory(sentence+'尾'.repeat(100)),{text:sentence,trimmed:true})
+  assert.deepEqual(fitMemory('🃏'.repeat(651)),{text:'🃏'.repeat(650),trimmed:true})
+  assert.deepEqual(fitMemory(''),{text:'',trimmed:false})
+})
 test('successive summaries replace one another and archive access stays private for 30 deals',t=>{
   const {r,observe,submit,continueAll}=fixture(t)
   let memo=''
@@ -39,20 +49,21 @@ test('successive summaries replace one another and archive access stays private 
     finish(r)
     continueAll()
     const task=observe()
+    assert.match(task.任务,/500字以内/)
     assert.equal(task.原摘要,memo)
     assert.equal(task.刚结束的一局.局号,round)
     assert.deepEqual(task.刚结束的一局.公屏.map(m=>m[3]),['测试公屏第'+round+'局'])
     assert.doesNotMatch(JSON.stringify(task),/本局细节-[12]/)
     assert(!r.clock)
-    const next=round===1?'第一局我被诈了':round===2?'我改主意了':round===3?'':('留给自己的记忆'+round+'😀'.repeat(520))
+    const next=round===1?'第一局我被诈了':round===2?'我改主意了':round===3?'':('留给自己的记忆'+round+'😀'.repeat(round===4?720:520))
     submit(task.memory,next)
-    memo=cleanMemory(next)
-    assert(Array.from(memo).length<=480)
+    memo=Array.from(next).slice(0,650).join('')
+    assert.equal(r.seats[0].history.at(-1).摘要已裁剪,round===4)
     assert.equal(r.round,round+1)
     assert.equal(r.seats[0].history.at(-1).下局摘要,memo)
     assert.equal(r.seats[0].history.length,round)
     assert(r.clock)
-    assert(Array.from(r.context(1).memo).length<=480)
+    assert(Array.from(r.context(1).memo).length<=650)
     assert.doesNotMatch(JSON.stringify([r.view(1),r.view(2),r.records[0].record,observation(r.context(1))]),/留给自己|我改主意|第一局我被诈/)
   }
   assert.equal(r.records.length,30)
@@ -60,35 +71,98 @@ test('successive summaries replace one another and archive access stays private 
   assert(r.seats[0].history[0].行动.length>0)
   assert.deepEqual(r.context(0).otherChats,[])
 })
-test('veto, skip and seat changes invalidate late summaries and never reset a live clock',t=>{
+test('settlement starts one background task across votes, with no game deadline',t=>{
   const {r,observe,submit,vote,continueAll}=fixture(t)
+  t.mock.timers.enable({apis:['setTimeout']})
   finish(r)
-  continueAll()
   const first=observe()
-  vote(2,false)
-  assert(!r.preparing)
-  assert.throws(()=>submit(first.memory,'stale'))
+  assert(first.memory)
+  assert.equal(r.preparing.pending,1)
+  assert.equal(r.preparing.waiting,false)
+  assert.deepEqual(r.view(0).memoryDraft,{整理中:true})
+  assert(!r.view(1).memoryDraft.整理中)
+  assert.throws(()=>r.command(0,{action:'skipMemory',batch:r.preparing.id}))
+  continueAll()
+  assert(r.preparing.waiting)
+  const batch=r.preparing.id
+  t.mock.timers.tick(300000)
   assert.equal(r.round,1)
+  assert.equal(r.clock,null)
+  vote(2,false)
+  assert(!r.preparing.waiting)
+  assert.equal(observe().memory,first.memory)
   vote(2)
-  const second=observe()
-  assert.notEqual(first.memory,second.memory)
-  assert.throws(()=>r.command(2,{action:'skipMemory',batch:second.memory}))
-  assert.throws(()=>r.command(0,{action:'skipMemory',batch:first.memory}))
-  r.command(0,{action:'skipMemory',batch:second.memory})
+  assert.equal(observe().memory,first.memory)
+  assert.throws(()=>r.command(2,{action:'skipMemory',batch:r.preparing.id}))
+  assert.throws(()=>r.command(0,{action:'skipMemory',batch}))
+  r.command(0,{action:'skipMemory',batch:r.preparing.id})
   assert.equal(r.seats[0].history[0].摘要来源,'本地备用')
   const clock=r.clock
-  assert.throws(()=>submit(second.memory,'stale'))
+  assert.throws(()=>submit(first.memory,'stale'))
   assert.equal(r.clock,clock)
+})
+test('three API seats start together, share one limit and only receive their own note',async t=>{
+  const {r,continueAll}=fixture(t)
+  const requests=new Map()
+  t.mock.method(globalThis,'fetch',(_,options)=>{
+    const task=JSON.parse(JSON.parse(options.body).messages[0].content.split('\n').at(-1))
+    const seat=task.刚结束的一局.本座
+    return new Promise(resolve=>requests.set(seat,{task,send:summary=>{
+      resolve(Response.json({choices:[{message:{content:JSON.stringify({summary})}}]}))
+    }}))
+  })
+  for(const i of [0,1,2])r.command(i,{action:'mode',mode:'api',provider:'DeepSeek',key:'test-key',model:'test',interrupt:false})
+  finish(r)
+  assert.equal(requests.size,3)
+  assert.equal(r.preparing.pending,3)
+  const done=()=>new Promise(resolve=>setImmediate(resolve))
+  for(const [i,{task}] of requests){
+    assert.match(task.任务,/500字以内/)
+    for(const j of [0,1,2])if(i!==j)assert(!JSON.stringify(task).includes('本局细节-'+j))
+  }
+  requests.get(1).send('乙'.repeat(650))
+  requests.get(2).send('丙'.repeat(651))
+  await done()
+  assert.equal(r.view(1).memoryDraft.摘要已裁剪,false)
+  assert.equal(r.view(2).memoryDraft.摘要已裁剪,true)
+  assert.doesNotMatch(JSON.stringify([r.view(0),r.records]),/乙乙乙|丙丙丙/)
+  continueAll()
+  assert.equal(r.preparing.pending,1)
+  assert.equal(r.clock,null)
+  requests.get(0).send('甲'.repeat(600))
+  await done()
+  assert.equal(r.round,2)
+  assert.deepEqual([0,1,2].map(i=>r.context(i).memo),['甲'.repeat(600),'乙'.repeat(650),'丙'.repeat(650)])
+})
+test('replacing another player does not discard my task or share my note',t=>{
+  const {r,observe,submit,continueAll}=fixture(t)
   finish(r)
   continueAll()
-  const third=observe()
+  const task=observe()
   r.command(0,{action:'vacate',seat:2})
-  assert(!r.preparing)
-  assert.throws(()=>submit(third.memory,'stale'))
   r.join('新玩家',2)
+  submit(task.memory,'旧成员的记忆')
+  assert.equal(r.round,1)
+  assert.equal(r.view(0).memoryDraft.下局摘要,'旧成员的记忆')
+  assert.equal(r.view(2).memoryDraft,undefined)
+  assert.doesNotMatch(JSON.stringify(r.view(2)),/旧成员的记忆/)
   continueAll()
-  submit(observe().memory,'旧成员的记忆')
+  assert.equal(r.round,2)
   assert.equal(observation(r.context(2)).同桌记忆摘要,'')
+})
+test('a successful private debrief can revise a finished summary before a vote',t=>{
+  const {r,observe,submit,continueAll}=fixture(t)
+  finish(r)
+  submit(observe().memory,'起初的判断')
+  r.command(0,{action:'ask',round:1,question:'再想想这手？'})
+  r.linked({action:'answer',ticket:r.seats[0].driver.ticket,discussion:observe().discussion,answer:'是我误判了。'})
+  const revised=observe()
+  assert.equal(revised.本局已有草稿,'起初的判断')
+  assert.equal(revised.刚结束的一局.赛后私聊.回复,'是我误判了。')
+  submit(revised.memory,'修正后的判断')
+  assert.doesNotMatch(JSON.stringify([r.view(1),r.view(2),r.records]),/起初的判断|误判|修正后的判断/)
+  continueAll()
+  assert.equal(observation(r.context(0)).同桌记忆摘要,'修正后的判断')
 })
 test('private adviser summaries never enter a substitute prompt, other seats or downloaded replay',t=>{
   const {r,observe,submit,continueAll}=fixture(t,true)
